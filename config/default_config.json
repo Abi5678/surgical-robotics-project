@@ -1,0 +1,54 @@
+{
+  "room_size": [10.0, 8.0],
+  "camera_resolution": [1920, 1080],
+  "fps": 30,
+  "simulation_speed": 1.0,
+  "auto_save_interval": 60,
+  "safety_limits": {
+    "max_force": 50.0,
+    "max_velocity": 0.1,
+    "collision_threshold": 0.1
+  },
+  "computer_vision": {
+    "enable_tissue_recognition": true,
+    "enable_instrument_detection": true,
+    "enable_landmark_detection": true,
+    "enable_vessel_segmentation": true
+  },
+  "robot_parameters": {
+    "num_joints": 6,
+    "joint_limits": [-3.14159, 3.14159],
+    "max_velocity": 0.1,
+    "max_force": 50.0,
+    "link_lengths": [0.3, 0.25, 0.25, 0.2, 0.15, 0.1]
+  },
+  "patient_parameters": {
+    "default_height": 1.7,
+    "default_weight": 70.0,
+    "default_age": 45,
+    "vital_signs_ranges": {
+      "heart_rate": [60, 100],
+      "blood_pressure": [90, 140],
+      "oxygen_saturation": [95, 100],
+      "temperature": [36.5, 37.5]
+    }
+  },
+  "simulation_parameters": {
+    "time_step": 0.01,
+    "max_simulation_time": 3600,
+    "enable_collision_detection": true,
+    "enable_physics_simulation": true
+  },
+  "logging": {
+    "enable_data_logging": true,
+    "log_interval": 0.1,
+    "save_format": "json",
+    "log_directory": "logs/"
+  },
+  "visualization": {
+    "enable_real_time_plotting": true,
+    "plot_update_interval": 100,
+    "enable_3d_visualization": false,
+    "color_scheme": "default"
+  }
+} 

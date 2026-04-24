@@ -198,52 +198,6 @@ class SurgicalEnvironment:
             'is_running': self.is_running
         }
         
-    def visualize(self, figsize: Tuple[int, int] = (12, 8)):
-        """
-        Visualize the surgical environment.
-        
-        Args:
-            figsize: Figure size for visualization
-        """
-        fig, ax = plt.subplots(figsize=figsize)
-        
-        # Draw room boundaries
-        ax.add_patch(Rectangle((0, 0), self.room_size[0], self.room_size[1], 
-                              fill=False, color='black', linewidth=2))
-        
-        # Draw operating table
-        table = self.operating_table
-        ax.add_patch(Rectangle((table['position'][0] - table['size'][0]/2,
-                               table['position'][1] - table['size'][1]/2),
-                              table['size'][0], table['size'][1],
-                              fill=True, color='silver', alpha=0.7))
-        
-        # Draw surgical robot
-        self.surgical_robot.visualize(ax)
-        
-        # Draw patient
-        self.patient.visualize(ax)
-        
-        # Draw equipment
-        for name, equip in self.equipment.items():
-            if 'position' in equip:
-                ax.plot(equip['position'][0], equip['position'][1], 'ko', markersize=8)
-                ax.text(equip['position'][0], equip['position'][1] + 0.2, name,
-                       ha='center', va='bottom', fontsize=8)
-        
-        # Set plot properties
-        ax.set_xlim(-0.5, self.room_size[0] + 0.5)
-        ax.set_ylim(-0.5, self.room_size[1] + 0.5)
-        ax.set_aspect('equal')
-        ax.set_xlabel('X (meters)')
-        ax.set_ylabel('Y (meters)')
-        ax.set_title('Surgical Environment Simulation')
-        ax.grid(True, alpha=0.3)
-        
-        plt.tight_layout()
-        return fig, ax
-
-
 class SurgicalRobot:
     """Surgical robot with multiple degrees of freedom."""
     
@@ -372,28 +326,6 @@ class SurgicalRobot:
             'emergency_stop': self.emergency_stop_active
         }
         
-    def visualize(self, ax):
-        """Visualize the robot on the given matplotlib axis."""
-        # Draw robot base
-        ax.plot(self.base_position[0], self.base_position[1], 'ko', markersize=12)
-        ax.text(self.base_position[0], self.base_position[1] - 0.3, 'ROBOT',
-               ha='center', va='top', fontsize=10, weight='bold')
-        
-        # Draw robot links
-        current_pos = self.base_position.copy()
-        for i, (angle, length) in enumerate(zip(self.joint_angles, self.link_lengths)):
-            if i < 3:  # Only draw first 3 links for 2D visualization
-                next_pos = current_pos + length * np.array([np.cos(angle), np.sin(angle)])
-                ax.plot([current_pos[0], next_pos[0]], [current_pos[1], next_pos[1]], 
-                       'b-', linewidth=3)
-                ax.plot(next_pos[0], next_pos[1], 'bo', markersize=8)
-                current_pos = next_pos
-        
-        # Draw end effector
-        ax.plot(self.end_effector_position[0], self.end_effector_position[1], 
-               'ro', markersize=10, label='End Effector')
-
-
 class Patient:
     """Patient model for surgical simulation."""
     
@@ -474,34 +406,6 @@ class Patient:
             'anatomical_landmarks': self.anatomical_landmarks.copy()
         }
         
-    def visualize(self, ax):
-        """Visualize the patient on the given matplotlib axis."""
-        # Draw patient outline
-        patient_width = 0.5
-        patient_length = 1.8
-        
-        # Patient body
-        ax.add_patch(Rectangle((self.position[0] - patient_width/2,
-                               self.position[1] - patient_length/2),
-                              patient_width, patient_length,
-                              fill=True, color='lightblue', alpha=0.7))
-        
-        # Patient head
-        head_radius = 0.15
-        ax.add_patch(Circle((self.position[0], self.position[1] + patient_length/2 + head_radius),
-                           head_radius, fill=True, color='peachpuff'))
-        
-        # Anatomical landmarks
-        for name, pos in self.anatomical_landmarks.items():
-            ax.plot(pos[0], pos[1], 'g*', markersize=8)
-            ax.text(pos[0], pos[1] + 0.05, name.replace('_', '\n'),
-                   ha='center', va='bottom', fontsize=6)
-        
-        # Patient label
-        ax.text(self.position[0], self.position[1] + patient_length/2 + 0.4, 'PATIENT',
-               ha='center', va='bottom', fontsize=10, weight='bold')
-
-
 if __name__ == "__main__":
     # Test the surgical environment
     env = SurgicalEnvironment()

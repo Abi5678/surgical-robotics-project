@@ -1,0 +1,18 @@
+{
+    "room_size": [10.0, 8.0],
+    "camera_resolution": [1920, 1080],
+    "fps": 30,
+    "simulation_speed": 1.0,
+    "auto_save_interval": 60,
+    "safety_limits": {
+        "max_force": 50.0,
+        "max_velocity": 0.1,
+        "collision_threshold": 0.1
+    },
+    "computer_vision": {
+        "enable_tissue_recognition": true,
+        "enable_instrument_detection": true,
+        "enable_landmark_detection": true,
+        "enable_vessel_segmentation": true
+    }
+}

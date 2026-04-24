@@ -19,6 +19,7 @@ import json
 # Import our modules
 from surgical_environment import SurgicalEnvironment
 from computer_vision import SurgicalComputerVision
+from visualization import VisualizationManager
 
 
 class SurgicalRoboticsApp:
@@ -33,7 +34,7 @@ class SurgicalRoboticsApp:
     - Data logging and analysis
     """
     
-    def __init__(self, config_file: Optional[str] = None):
+    def __init__(self, config_file: Optional[str] = "config/default.json"):
         """
         Initialize the surgical robotics application.
         
@@ -53,6 +54,8 @@ class SurgicalRoboticsApp:
             fps=self.config.get('fps', 30)
         )
         
+        self.visualization_manager = VisualizationManager(self.config)
+
         # Application state
         self.is_running = False
         self.simulation_speed = self.config.get('simulation_speed', 1.0)
@@ -63,8 +66,6 @@ class SurgicalRoboticsApp:
         self.last_save_time = time.time()
         
         # Visualization
-        self.fig = None
-        self.ax = None
         self.animation = None
         
         # User interface
@@ -82,37 +83,17 @@ class SurgicalRoboticsApp:
         Returns:
             Configuration dictionary
         """
-        default_config = {
-            'room_size': (10.0, 8.0),
-            'camera_resolution': (1920, 1080),
-            'fps': 30,
-            'simulation_speed': 1.0,
-            'auto_save_interval': 60,
-            'safety_limits': {
-                'max_force': 50.0,
-                'max_velocity': 0.1,
-                'collision_threshold': 0.1
-            },
-            'computer_vision': {
-                'enable_tissue_recognition': True,
-                'enable_instrument_detection': True,
-                'enable_landmark_detection': True,
-                'enable_vessel_segmentation': True
-            }
-        }
-        
         if config_file:
             try:
                 with open(config_file, 'r') as f:
-                    file_config = json.load(f)
-                # Merge with defaults
-                default_config.update(file_config)
+                    config = json.load(f)
                 print(f"Configuration loaded from {config_file}")
+                return config
             except Exception as e:
                 print(f"Warning: Could not load config file {config_file}: {e}")
                 print("Using default configuration")
-                
-        return default_config
+
+        return {}
         
     def start(self):
         """Start the surgical robotics application."""
@@ -141,206 +122,33 @@ class SurgicalRoboticsApp:
         self._save_data()
         
         # Close visualization
-        if self.fig:
-            plt.close(self.fig)
+        self.visualization_manager.close()
             
         print("Application stopped successfully!")
         
     def _setup_visualization(self):
         """Set up the visualization system."""
-        # Create figure and axis
-        self.fig, self.ax = plt.subplots(figsize=(14, 10))
-        self.fig.suptitle('Surgical Robotics Development Environment', fontsize=16)
-        
-        # Set up subplots
-        gs = self.fig.add_gridspec(2, 3, height_ratios=[2, 1])
-        
-        # Main surgical environment view
-        self.ax_env = self.fig.add_subplot(gs[0, :2])
-        self.ax_env.set_title('Surgical Environment')
-        
-        # Computer vision results
-        self.ax_cv = self.fig.add_subplot(gs[0, 2])
-        self.ax_cv.set_title('Computer Vision')
-        
-        # Robot control panel
-        self.ax_control = self.fig.add_subplot(gs[1, 0])
-        self.ax_control.set_title('Robot Control')
-        
-        # Patient monitoring
-        self.ax_patient = self.fig.add_subplot(gs[1, 1])
-        self.ax_patient.set_title('Patient Monitoring')
-        
-        # System status
-        self.ax_status = self.fig.add_subplot(gs[1, 2])
-        self.ax_status.set_title('System Status')
-        
-        # Set up animation
+        self.visualization_manager.setup_main_visualization()
         self.animation = FuncAnimation(
-            self.fig, self._update_visualization, 
+            self.visualization_manager.fig, self._update_visualization,
             interval=100, blit=False
         )
-        
-        plt.tight_layout()
-        
+
     def _update_visualization(self, frame):
         """Update the visualization for animation."""
         if not self.is_running:
             return
-            
-        # Clear all axes
-        for ax in [self.ax_env, self.ax_cv, self.ax_control, self.ax_patient, self.ax_status]:
-            ax.clear()
-            
-        # Update surgical environment view
-        self._update_environment_view()
-        
-        # Update computer vision view
-        self._update_computer_vision_view()
-        
-        # Update control panel
-        self._update_control_panel()
-        
-        # Update patient monitoring
-        self._update_patient_monitoring()
-        
-        # Update system status
-        self._update_system_status()
-        
-        # Set titles
-        self.ax_env.set_title('Surgical Environment')
-        self.ax_cv.set_title('Computer Vision')
-        self.ax_control.set_title('Robot Control')
-        self.ax_patient.set_title('Patient Monitoring')
-        self.ax_status.set_title('System Status')
-        
-    def _update_environment_view(self):
-        """Update the surgical environment visualization."""
-        # Get current environment state
-        env_state = self.surgical_env.get_environment_state()
-        
-        # Draw the environment
-        self.surgical_env._draw_environment(self.ax_env)
-        
-        # Add status information
-        status_text = f"Time: {env_state['time']:.2f}s\n"
-        status_text += f"Running: {env_state['is_running']}\n"
-        status_text += f"Emergency Stop: {env_state['emergency_stop']}"
-        
-        self.ax_env.text(0.02, 0.98, status_text, transform=self.ax_env.transAxes,
-                        verticalalignment='top', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.8))
-        
-    def _update_computer_vision_view(self):
-        """Update the computer vision visualization."""
-        if hasattr(self.computer_vision, 'processed_frame') and self.computer_vision.processed_frame is not None:
-            # Convert BGR to RGB for matplotlib
-            frame_rgb = cv2.cvtColor(self.computer_vision.processed_frame, cv2.COLOR_BGR2RGB)
-            
-            # Resize for display
-            height, width = frame_rgb.shape[:2]
-            if height > 300 or width > 400:
-                scale = min(300/height, 400/width)
-                new_height, new_width = int(height * scale), int(width * scale)
-                frame_rgb = cv2.resize(frame_rgb, (new_width, new_height))
-                
-            self.ax_cv.imshow(frame_rgb)
-            self.ax_cv.axis('off')
-            
-            # Add CV results summary
-            if hasattr(self.computer_vision, 'detection_results'):
-                results = self.computer_vision.detection_results
-                summary_text = "CV Results:\n"
-                
-                if 'tissue_recognition' in results:
-                    for tissue, data in results['tissue_recognition'].items():
-                        summary_text += f"{tissue}: {data['probability']:.2f}\n"
-                        
-                if 'instrument_detection' in results:
-                    summary_text += f"Instruments: {len(results['instrument_detection'])}\n"
-                    
-                self.ax_cv.text(0.02, 0.98, summary_text, transform=self.ax_cv.transAxes,
-                               verticalalignment='top', fontsize=8,
-                               bbox=dict(boxstyle='round', facecolor='lightblue', alpha=0.8))
-        else:
-            # Show placeholder
-            self.ax_cv.text(0.5, 0.5, 'No CV Data\nAvailable', 
-                           transform=self.ax_cv.transAxes, ha='center', va='center')
-            self.ax_cv.axis('off')
-            
-    def _update_control_panel(self):
-        """Update the robot control panel."""
-        robot_state = self.surgical_env.surgical_robot.get_state()
-        
-        # Robot joint angles
-        joint_text = "Robot Joints:\n"
-        for i, angle in enumerate(robot_state['joint_angles']):
-            joint_text += f"J{i+1}: {np.degrees(angle):.1f}°\n"
-            
-        # End effector position
-        pos = robot_state['end_effector_position']
-        joint_text += f"\nEnd Effector:\n"
-        joint_text += f"X: {pos[0]:.3f}m\n"
-        joint_text += f"Y: {pos[1]:.3f}m\n"
-        joint_text += f"Z: {pos[2]:.3f}m\n"
-        
-        # Force information
-        force = self.surgical_env.surgical_robot.get_current_force()
-        joint_text += f"\nForce: {force:.2f}N"
-        
-        self.ax_control.text(0.02, 0.98, joint_text, transform=self.ax_control.transAxes,
-                            verticalalignment='top', fontsize=8,
-                            bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.8))
-        
-        # Control mode
-        self.ax_control.text(0.02, 0.02, f"Mode: {self.control_mode}", 
-                            transform=self.ax_control.transAxes, fontsize=10, weight='bold')
-        
-    def _update_patient_monitoring(self):
-        """Update the patient monitoring display."""
-        patient_state = self.surgical_env.patient.get_state()
-        
-        # Vital signs
-        vitals = patient_state['vital_signs']
-        vital_text = "Patient Vitals:\n"
-        vital_text += f"HR: {vitals['heart_rate']:.0f} bpm\n"
-        vital_text += f"BP: {vitals['blood_pressure']:.0f} mmHg\n"
-        vital_text += f"SpO2: {vitals['oxygen_saturation']:.1f}%\n"
-        vital_text += f"Temp: {vitals['temperature']:.1f}°C\n"
-        
-        # Patient info
-        vital_text += f"\nPatient Info:\n"
-        vital_text += f"Height: {self.surgical_env.patient.height}m\n"
-        vital_text += f"Weight: {self.surgical_env.patient.weight}kg\n"
-        vital_text += f"Age: {self.surgical_env.patient.age}y"
-        
-        self.ax_patient.text(0.02, 0.98, vital_text, transform=self.ax_patient.transAxes,
-                            verticalalignment='top', fontsize=8,
-                            bbox=dict(boxstyle='round', facecolor='lightcoral', alpha=0.8))
-        
-    def _update_system_status(self):
-        """Update the system status display."""
-        # Performance metrics
-        cv_metrics = self.computer_vision.get_performance_metrics()
-        
-        status_text = "System Status:\n"
-        status_text += f"CV FPS: {cv_metrics['fps']:.1f}\n"
-        status_text += f"CV Accuracy: {cv_metrics['detection_accuracy']:.1%}\n"
-        status_text += f"Processing Time: {cv_metrics['avg_processing_time']*1000:.1f}ms\n"
-        
-        # Safety status
-        env_state = self.surgical_env.get_environment_state()
-        status_text += f"\nSafety Status:\n"
-        status_text += f"Emergency Stop: {env_state['emergency_stop']}\n"
-        status_text += f"Collision Risk: {'LOW' if not env_state['emergency_stop'] else 'HIGH'}\n"
-        
-        # Simulation info
-        status_text += f"\nSimulation:\n"
-        status_text += f"Speed: {self.simulation_speed}x\n"
-        status_text += f"Running: {self.is_running}"
-        
-        self.ax_status.text(0.02, 0.98, status_text, transform=self.ax_status.transAxes,
-                           verticalalignment='top', fontsize=8,
-                           bbox=dict(boxstyle='round', facecolor='lightyellow', alpha=0.8))
+
+        app_state = {
+            'env': self.surgical_env,
+            'env_state': self.surgical_env.get_environment_state(),
+            'cv': self.computer_vision,
+            'cv_metrics': self.computer_vision.get_performance_metrics(),
+            'control_mode': self.control_mode,
+            'sim_speed': self.simulation_speed,
+            'is_running': self.is_running,
+        }
+        self.visualization_manager.update_visualization(app_state)
         
     def _main_loop(self):
         """Main application loop."""
@@ -360,6 +168,11 @@ class SurgicalRoboticsApp:
                     # Process with computer vision
                     cv_results = self.computer_vision.process_frame(camera_frame)
                     
+                    # Create visualization frame
+                    self.computer_vision.processed_frame = self.visualization_manager.create_cv_visualization_frame(
+                        camera_frame, cv_results
+                    )
+
                     # Use CV results for robot control (if in autonomous mode)
                     if self.control_mode == 'autonomous':
                         self._autonomous_control(cv_results)
@@ -388,42 +201,52 @@ class SurgicalRoboticsApp:
             
     def _generate_camera_frame(self) -> np.ndarray:
         """
-        Generate a synthetic camera frame from the surgical environment.
-        
-        Returns:
-            Synthetic camera frame
+        Generate a more realistic synthetic camera frame.
         """
-        # Create a frame based on environment state
-        frame = np.zeros((480, 640, 3), dtype=np.uint8)
-        
-        # Get environment state
+        # Enhanced frame generation
+        frame = np.full((480, 640, 3), (100, 140, 120), dtype=np.uint8)  # Surgical green background
+
+        # Get states
         env_state = self.surgical_env.get_environment_state()
         robot_state = env_state['robot_state']
         patient_state = env_state['patient_state']
+
+        # Draw patient with more detail
+        p_pos = patient_state['position']
+        p_x = int((p_pos[0] / self.surgical_env.room_size[0]) * frame.shape[1])
+        p_y = int((p_pos[1] / self.surgical_env.room_size[1]) * frame.shape[0])
         
-        # Draw robot (simplified)
-        robot_pos = robot_state['end_effector_position']
-        robot_x = int((robot_pos[0] / self.surgical_env.room_size[0]) * frame.shape[1])
-        robot_y = int((robot_pos[1] / self.surgical_env.room_size[1]) * frame.shape[0])
+        # Skin-like ellipse for patient body
+        cv2.ellipse(frame, (p_x, p_y), (80, 120), 0, 0, 360, (180, 210, 240), -1)
+        # Add some texture to patient skin
+        noise = np.random.randint(-10, 10, frame.shape, dtype=np.int16)
+        frame = np.clip(frame.astype(np.int16) + noise, 0, 255).astype(np.uint8)
+
+        # Draw robot with more detail
+        r_pos = robot_state['end_effector_position']
+        r_x = int((r_pos[0] / self.surgical_env.room_size[0]) * frame.shape[1])
+        r_y = int((r_pos[1] / self.surgical_env.room_size[1]) * frame.shape[0])
         
-        cv2.circle(frame, (robot_x, robot_y), 20, (0, 255, 0), -1)
-        cv2.putText(frame, 'ROBOT', (robot_x - 30, robot_y + 40),
-                   cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
+        # Metallic-looking robot arm
+        cv2.circle(frame, (r_x, r_y), 15, (192, 192, 192), -1)
+        cv2.circle(frame, (r_x, r_y), 15, (128, 128, 128), 2)
+        cv2.putText(frame, 'ROBOT', (r_x - 30, r_y + 30),
+                   cv2.FONT_HERSHEY_SIMPLEX, 0.5, (220, 220, 220), 1)
+
+        # Add simulated surgical instruments
+        for i, instrument in enumerate(self.surgical_env.equipment.get('instrument_tray', {}).get('instruments', [])):
+            i_x = p_x + (i - 1.5) * 50
+            i_y = p_y + 150
+            cv2.rectangle(frame, (int(i_x), int(i_y)), (int(i_x) + 10, int(i_y) + 40), (200, 200, 200), -1)
+            cv2.putText(frame, instrument, (int(i_x) - 10, int(i_y) + 55),
+                       cv2.FONT_HERSHEY_SIMPLEX, 0.4, (220, 220, 220), 1)
         
-        # Draw patient (simplified)
-        patient_pos = patient_state['position']
-        patient_x = int((patient_pos[0] / self.surgical_env.room_size[0]) * frame.shape[1])
-        patient_y = int((patient_pos[1] / self.surgical_env.room_size[1]) * frame.shape[0])
-        
-        cv2.rectangle(frame, (patient_x - 40, patient_y - 60), (patient_x + 40, patient_y + 60),
-                     (255, 255, 255), -1)
-        cv2.putText(frame, 'PATIENT', (patient_x - 40, patient_y + 80),
-                   cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
-        
-        # Add some noise and texture
-        noise = np.random.randint(0, 30, frame.shape, dtype=np.uint8)
-        frame = cv2.add(frame, noise)
-        
+        # Add blood vessel-like structures
+        for _ in range(3):
+            start_point = (np.random.randint(p_x - 50, p_x + 50), np.random.randint(p_y - 80, p_y + 80))
+            end_point = (np.random.randint(p_x - 50, p_x + 50), np.random.randint(p_y - 80, p_y + 80))
+            cv2.line(frame, start_point, end_point, (0, 0, 180), 2)
+
         return frame
         
     def _autonomous_control(self, cv_results: Dict[str, Any]):
@@ -482,11 +305,6 @@ class SurgicalRoboticsApp:
         # This is a simplified input handler
         # In practice, you might want to use a proper GUI framework
         
-        # Check for matplotlib key events
-        if self.fig.canvas.manager:
-            # Handle key presses
-            pass
-            
         return False
         
     def _log_data(self):

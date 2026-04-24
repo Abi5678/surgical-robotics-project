@@ -115,8 +115,7 @@ class SurgicalComputerVision:
         
         # Store results
         self.detection_results = processed_results
-        self.processed_frame = self._create_visualization_frame(frame, processed_results)
-        
+
         # Calculate processing time
         processing_time = time.time() - start_time
         self.processing_times.append(processing_time)
@@ -249,129 +248,6 @@ class SurgicalComputerVision:
             filtered_results['instrument_detection'] = filtered_instruments
             
         return filtered_results
-        
-    def _create_visualization_frame(self, original_frame: np.ndarray, 
-                                   results: Dict) -> np.ndarray:
-        """
-        Create a visualization frame with detection results overlaid.
-        
-        Args:
-            original_frame: Original input frame
-            results: Detection results
-            
-        Returns:
-            Visualization frame
-        """
-        vis_frame = original_frame.copy()
-        
-        # Draw tissue recognition results
-        if 'tissue_recognition' in results:
-            vis_frame = self._draw_tissue_recognition(vis_frame, results['tissue_recognition'])
-            
-        # Draw instrument detection results
-        if 'instrument_detection' in results:
-            vis_frame = self._draw_instrument_detection(vis_frame, results['instrument_detection'])
-            
-        # Draw landmark detection results
-        if 'landmark_detection' in results:
-            vis_frame = self._draw_landmark_detection(vis_frame, results['landmark_detection'])
-            
-        # Draw vessel segmentation results
-        if 'vessel_segmentation' in results:
-            vis_frame = self._draw_vessel_segmentation(vis_frame, results['vessel_segmentation'])
-            
-        return vis_frame
-        
-    def _draw_tissue_recognition(self, frame: np.ndarray, 
-                                tissue_results: Dict) -> np.ndarray:
-        """Draw tissue recognition results on frame."""
-        # Create overlay for tissue regions
-        overlay = frame.copy()
-        
-        # Define tissue colors
-        tissue_colors = {
-            'skin': (0, 255, 0),      # Green
-            'muscle': (255, 0, 0),    # Blue
-            'bone': (0, 0, 255),      # Red
-            'fat': (255, 255, 0),     # Cyan
-            'blood_vessel': (255, 0, 255)  # Magenta
-        }
-        
-        # Draw tissue regions (simplified - in practice this would use segmentation masks)
-        for tissue_type, tissue_data in tissue_results.items():
-            if tissue_type in tissue_colors:
-                color = tissue_colors[tissue_type]
-                probability = tissue_data['probability']
-                
-                # Draw probability text
-                cv2.putText(overlay, f"{tissue_type}: {probability:.2f}",
-                           (10, 30 + list(tissue_results.keys()).index(tissue_type) * 30),
-                           cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
-                
-        # Blend overlay with original frame
-        alpha = 0.7
-        frame = cv2.addWeighted(frame, 1 - alpha, overlay, alpha, 0)
-        
-        return frame
-        
-    def _draw_instrument_detection(self, frame: np.ndarray, 
-                                  instrument_results: List) -> np.ndarray:
-        """Draw instrument detection results on frame."""
-        for instrument in instrument_results:
-            bbox = instrument['bbox']
-            confidence = instrument['confidence']
-            instrument_type = instrument['type']
-            
-            # Draw bounding box
-            cv2.rectangle(frame, (bbox[0], bbox[1]), (bbox[2], bbox[3]), (0, 255, 0), 2)
-            
-            # Draw label
-            label = f"{instrument_type}: {confidence:.2f}"
-            cv2.putText(frame, label, (bbox[0], bbox[1] - 10),
-                       cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 2)
-            
-        return frame
-        
-    def _draw_landmark_detection(self, frame: np.ndarray, 
-                                landmark_results: List) -> np.ndarray:
-        """Draw landmark detection results on frame."""
-        for landmark in landmark_results:
-            position = landmark['position']
-            landmark_type = landmark['type']
-            confidence = landmark['confidence']
-            
-            # Draw landmark point
-            cv2.circle(frame, (int(position[0]), int(position[1])), 5, (255, 0, 0), -1)
-            
-            # Draw label
-            label = f"{landmark_type}: {confidence:.2f}"
-            cv2.putText(frame, label, (int(position[0]) + 10, int(position[1]) - 10),
-                       cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 0, 0), 1)
-            
-        return frame
-        
-    def _draw_vessel_segmentation(self, frame: np.ndarray, 
-                                 vessel_results: Dict) -> np.ndarray:
-        """Draw vessel segmentation results on frame."""
-        if 'vessel_mask' in vessel_results:
-            vessel_mask = vessel_results['vessel_mask']
-            
-                    # Create colored vessel overlay
-        vessel_overlay = np.zeros_like(frame)
-        # Ensure mask has same dimensions as frame
-        if vessel_mask.shape[:2] == frame.shape[:2]:
-            vessel_overlay[vessel_mask > 0] = [0, 0, 255]  # Red for vessels
-        else:
-            # Resize mask to match frame dimensions
-            vessel_mask_resized = cv2.resize(vessel_mask.astype(np.uint8), 
-                                           (frame.shape[1], frame.shape[0])) > 0
-            vessel_overlay[vessel_mask_resized] = [0, 0, 255]
-            
-            # Blend with original frame
-            alpha = 0.6
-            frame = cv2.addWeighted(frame, 1 - alpha, vessel_overlay, alpha, 0)
-            
-        return frame
         
     def _update_performance_metrics(self):
         """Update performance metrics."""
